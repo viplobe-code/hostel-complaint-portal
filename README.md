@@ -39,11 +39,30 @@ complaint-ticket-desk/
 
 Open `http://127.0.0.1:5000/` for the browser interface. Pages: `/` (home), `/raise`, `/track` (accepts `?id=<ticket_id>`), `/tickets` (warden queue), `/categories` and `/dashboard`. The API remains available under `/api/`; `/api` shows its status and route list. The dashboard calls the same JSON API documented below.
 
+## Accounts: students and wardens
+
+There are two kinds of account, each with its own login page:
+
+| Role | Login page | Can do |
+|---|---|---|
+| Student | `/student/login` (sign up at `/student/register`) | Submit complaints, see and track **only their own** complaints |
+| Warden | `/warden/login` | See all complaints, change statuses, manage categories, view reports |
+
+Students create their own accounts. Warden accounts **cannot** be created from the website; create one from the command line (it asks for a password):
+
+```bash
+flask --app app create-warden
+```
+
+Passwords are stored as salted hashes (Werkzeug `scrypt`), never as plain text. A login on the wrong portal (a student on the warden page, or the reverse) fails with the same "Incorrect username or password" message as a wrong password. Sessions use Flask's signed cookie; the signing key comes from the `SECRET_KEY` environment variable, or is generated once and kept in `instance/secret_key` (ignored by Git).
+
 ## Database schema
+
+`users` stores each account: a unique username (case-insensitive), the password hash, full name, room number (students only) and role (`student` or `warden`).
 
 `categories` stores a unique category name and the team that handles it. On an empty database, initialization inserts five example categories: Electricity, Plumbing, Internet, Cleaning, and Maintenance.
 
-`tickets` stores the student, room, description, category, status, and timestamp. SQLite generates `ticket_id` automatically. A foreign key requires a real category, a CHECK constraint rejects blank descriptions and unknown statuses, and `raised_at` defaults to the current timestamp. Foreign keys are enabled on every connection.
+`tickets` stores the owning `user_id`, the student, room, description, category, status, and timestamp. SQLite generates `ticket_id` automatically. A foreign key requires a real category, a CHECK constraint rejects blank descriptions and unknown statuses, and `raised_at` defaults to the current timestamp. Foreign keys are enabled on every connection.
 
 A database trigger allows only `Open → In progress → Closed`. The API uses a transaction (`BEGIN IMMEDIATE`) and an update conditional on the previously read status. Competing wardens serialize at the write lock; after the first update commits, the next request sees the new status and receives HTTP 409 instead of advancing it twice.
 
@@ -69,10 +88,14 @@ JSON errors use the shape `{"error":"..."}`.
 | `GET /raise`, `/track`, `/tickets`, `/categories`, `/dashboard` | Browser pages | `200` HTML |
 | `GET /api` | API status and available routes | `200` JSON |
 | `GET /api/db-check` | Database status and row counts | `200` |
+| `POST /api/auth/student/register` | Create a student account (`full_name`, `username`, `room_no`, `password`) and log in | `201`; taken username `409` |
+| `POST /api/auth/student/login` · `POST /api/auth/warden/login` | Log in (`username`, `password`) | `200`; wrong details `401` |
+| `POST /api/auth/logout` · `GET /api/auth/me` | Log out · current account | `200`; `me` needs login |
+| `GET /api/my/tickets` | Student: own complaints | `200` |
 | `POST /api/categories` | Create category (`name`, `handler`) | `201`; duplicate is `409` |
 | `GET /api/categories` | List categories | `200` |
 | `GET /api/categories/<cat_id>` | Get one category | `200`; missing is `404` |
-| `POST /api/tickets` | Submit (`cat_id`, `student_name`, `room_no`, `description`) | `201`; invalid category/input is `400` |
+| `POST /api/tickets` | Student: submit (`cat_id`, `room_no`, `description`; name comes from the account) | `201`; invalid category/input is `400` |
 | `GET /api/tickets/<ticket_id>` | Track a ticket and see handler/status | `200`; missing is `404` |
 | `GET /api/warden/tickets` | List tickets; optional `status` and/or `category_id` | `200` |
 | `PATCH /api/warden/tickets/<ticket_id>/status` | Advance one status step | `200`; conflict/invalid step is `409` |
@@ -172,3 +195,5 @@ The database file is ignored by Git. Do not commit it; it is generated automatic
 16. **Why return HTTP 409?** It indicates the requested update conflicts with the ticket's current state, such as another warden already advancing it.
 17. **Why use a test database?** Tests can create and destroy their own database without changing real project data.
 18. **What is the trigger for?** It enforces allowed status changes inside SQLite, even if a write bypasses the Flask route.
+
+Access rules for the API: not logged in → `401`; logged in with the wrong role → `403`. Students asking for another student's ticket get `404`, so ticket numbers cannot be probed. Categories and `/api/db-check` stay public.
