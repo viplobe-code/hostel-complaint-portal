@@ -34,6 +34,12 @@ ALLOWED_STATUSES = ("Open", "In progress", "Closed")
 ROLES = ("student", "warden")
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{3,30}$")
 MIN_PASSWORD_LENGTH = 8
+MAX_ID = 2**63 - 1  # largest INTEGER SQLite can store; bigger IDs cannot exist
+# Server-side limits (the browser forms use the same maxlength values).
+MAX_LENGTHS = {
+    "description": 2000, "room_no": 30, "full_name": 120, "student_name": 120,
+    "name": 80, "handler": 120, "username": 30, "password": 200,
+}
 # Checked when a username does not exist, so a failed login takes the same time either way.
 DUMMY_PASSWORD_HASH = generate_password_hash("not-a-real-password")
 
@@ -139,6 +145,10 @@ def create_app(database_path=None, initialize=True, config=None):
     def method_not_allowed(_error):
         return jsonify({"error": "Method not allowed for this path"}), 405
 
+    @app.errorhandler(500)
+    def server_error(_error):
+        return jsonify({"error": "Something went wrong on the server"}), 500
+
     # ---------- pages ----------
 
     @app.get("/")
@@ -223,6 +233,8 @@ def create_app(database_path=None, initialize=True, config=None):
         for field in ("full_name", "username", "room_no", "password"):
             if not valid_text(data.get(field)):
                 return error(f"{field} must be a non-empty string")
+            if too_long(field, data[field]):
+                return error(f"{field} must be at most {MAX_LENGTHS[field]} characters")
         username = data["username"].strip()
         if not USERNAME_PATTERN.match(username):
             return error("username must be 3–30 letters, numbers, dots, dashes or underscores")
@@ -284,6 +296,9 @@ def create_app(database_path=None, initialize=True, config=None):
         name, handler = data.get("name"), data.get("handler")
         if not valid_text(name) or not valid_text(handler):
             return error("name and handler must be non-empty strings")
+        for field, value in (("name", name), ("handler", handler)):
+            if too_long(field, value):
+                return error(f"{field} must be at most {MAX_LENGTHS[field]} characters")
         try:
             category_id = add_category(name.strip(), handler.strip(), database_path)
         except ValueError:
@@ -296,7 +311,7 @@ def create_app(database_path=None, initialize=True, config=None):
 
     @app.get("/api/categories/<int:cat_id>")
     def category_detail(cat_id):
-        category = get_category(cat_id, database_path)
+        category = get_category(cat_id, database_path) if cat_id <= MAX_ID else None
         if category is None:
             return error("Category not found", 404)
         return jsonify(category)
@@ -312,9 +327,17 @@ def create_app(database_path=None, initialize=True, config=None):
         cat_id = data.get("cat_id")
         if isinstance(cat_id, bool) or not isinstance(cat_id, int) or cat_id < 1:
             return error("cat_id must be a positive integer")
+        if cat_id > MAX_ID:
+            return error("Category not found", 400)
+        missing = {
+            "room_no": "Please enter your room number",
+            "description": "Please describe the problem; the description cannot be empty",
+        }
         for field in ("room_no", "description"):
             if not valid_text(data.get(field)):
-                return error(f"{field} must be a non-empty string")
+                return error(missing[field])
+            if too_long(field, data[field]):
+                return error(f"{field} must be at most {MAX_LENGTHS[field]} characters")
         try:
             # The name comes from the logged-in account, never from the request body.
             ticket_id = add_ticket(
@@ -337,7 +360,7 @@ def create_app(database_path=None, initialize=True, config=None):
     @app.get("/api/tickets/<int:ticket_id>")
     @api_role(*ROLES)
     def track_ticket(ticket_id):
-        ticket = get_ticket(ticket_id, database_path)
+        ticket = get_ticket(ticket_id, database_path) if ticket_id <= MAX_ID else None
         # Students only see their own tickets; others look missing so IDs cannot be probed.
         if ticket is None or (g.user["role"] == "student" and ticket["user_id"] != g.user["user_id"]):
             return error("Ticket not found", 404)
@@ -354,7 +377,7 @@ def create_app(database_path=None, initialize=True, config=None):
         if category is not None:
             try:
                 category_id = int(category)
-                if category_id < 1:
+                if not 1 <= category_id <= MAX_ID:
                     raise ValueError
             except ValueError:
                 return error("category_id must be a positive integer")
@@ -366,6 +389,8 @@ def create_app(database_path=None, initialize=True, config=None):
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or data.get("status") not in ALLOWED_STATUSES:
             return error("status must be Open, In progress, or Closed")
+        if ticket_id > MAX_ID:
+            return error("Ticket not found", 404)
         try:
             changed = update_ticket_status(ticket_id, data["status"], database_path)
         except LookupError:
@@ -412,6 +437,10 @@ def create_app(database_path=None, initialize=True, config=None):
 def valid_text(value):
     """True for a non-empty string containing at least one non-space character."""
     return isinstance(value, str) and bool(value.strip())
+
+
+def too_long(field, value):
+    return len(value.strip()) > MAX_LENGTHS[field]
 
 
 def error(message, status=400):

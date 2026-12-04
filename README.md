@@ -56,6 +56,29 @@ flask --app app create-warden
 
 Passwords are stored as salted hashes (Werkzeug `scrypt`), never as plain text. A login on the wrong portal (a student on the warden page, or the reverse) fails with the same "Incorrect username or password" message as a wrong password. Sessions use Flask's signed cookie; the signing key comes from the `SECRET_KEY` environment variable, or is generated once and kept in `instance/secret_key` (ignored by Git).
 
+## How the brief's rules are enforced
+
+Every rule is checked twice: once in the Flask API (clear error messages) and once inside SQLite (so it holds even if someone edits the database directly).
+
+| Rule | API | Database |
+|---|---|---|
+| Description cannot be empty | Rejects empty or whitespace-only text (`400`) | `CHECK` constraint plus triggers that also reject tabs and newlines, on insert and on edit |
+| A new ticket starts as Open | The status in the request is ignored | `tickets_start_open` trigger |
+| Status only moves forward: Open → In progress → Closed | Only the next step is accepted; anything else is `409` | `tickets_status_transition` trigger |
+| A closed ticket is never reopened | Closed has no next step, so every change is `409` | Same trigger: no transition leaves Closed |
+| Two wardens press the same button | `BEGIN IMMEDIATE` makes wardens take turns; the update only applies if the status is still the one read. The second warden gets `409` | Conditional `UPDATE … WHERE status = ?` |
+
+## Changes to the starting tables, and why
+
+| Change | Why |
+|---|---|
+| New `users` table | Students and wardens need separate logins; the role decides who may raise, see or move tickets |
+| `tickets.user_id` | Links a ticket to the student who raised it, so students see only their own tickets |
+| `tickets.closed_at` | Needed for the optional extra: days open stop counting when a ticket closes |
+| Case-insensitive unique index on `categories.name` | Stops "Security" and "SECURITY" from both being created |
+
+`student_name` is kept, as the brief asks; it is filled from the logged-in account. Days open are calculated in SQL with `julianday()`, from `raised_at` to `closed_at` (or to now, while still open).
+
 ## Database schema
 
 `users` stores each account: a unique username (case-insensitive), the password hash, full name, room number (students only) and role (`student` or `warden`).

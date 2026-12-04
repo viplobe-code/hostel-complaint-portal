@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS tickets (
         CHECK (status IN ('Open', 'In progress', 'Closed')),
     raised_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     user_id INTEGER REFERENCES users(user_id),
+    closed_at TEXT,
     FOREIGN KEY (cat_id) REFERENCES categories(cat_id)
 );
 
@@ -37,4 +38,28 @@ WHEN NOT (
 )
 BEGIN
     SELECT RAISE(ABORT, 'invalid ticket status transition');
+END;
+
+-- A new ticket always starts Open (no inserting a ticket that is already closed).
+CREATE TRIGGER IF NOT EXISTS tickets_start_open
+BEFORE INSERT ON tickets
+WHEN NEW.status <> 'Open'
+BEGIN
+    SELECT RAISE(ABORT, 'a new ticket must start as Open');
+END;
+
+-- A description is never empty or only whitespace (spaces, tabs, newlines),
+-- on insert or on any later edit. SQLite's trim() alone only strips spaces.
+CREATE TRIGGER IF NOT EXISTS tickets_description_not_blank_insert
+BEFORE INSERT ON tickets
+WHEN length(trim(NEW.description, ' ' || char(9, 10, 11, 12, 13))) = 0
+BEGIN
+    SELECT RAISE(ABORT, 'description cannot be empty');
+END;
+
+CREATE TRIGGER IF NOT EXISTS tickets_description_not_blank_update
+BEFORE UPDATE OF description ON tickets
+WHEN length(trim(NEW.description, ' ' || char(9, 10, 11, 12, 13))) = 0
+BEGIN
+    SELECT RAISE(ABORT, 'description cannot be empty');
 END;

@@ -43,6 +43,14 @@ function formatDate(raw) {
   return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+// "Optional extra": how long a ticket has been (or was) open.
+function daysLabel(ticket) {
+  const days = ticket.days_open;
+  if (days === null || days === undefined) return "Resolved";
+  const span = days === 0 ? "less than a day" : `${days} day${days === 1 ? "" : "s"}`;
+  return ticket.status === "Closed" ? `Resolved in ${span}` : `Open for ${span}`;
+}
+
 let toastTimer;
 function toast(message, isError = false) {
   const node = byId("toast");
@@ -132,7 +140,8 @@ function complaintCard(ticket, { onAdvance } = {}) {
   const who = element("span"); who.append(icon("user"), ticket.student_name);
   const room = element("span"); room.append(icon("pin"), `Room ${ticket.room_no}`);
   const when = element("span"); when.append(icon("calendar"), formatDate(ticket.raised_at));
-  meta.append(who, room, when);
+  const age = element("span", "age"); age.append(icon("clock"), daysLabel(ticket));
+  meta.append(who, room, when, age);
 
   const foot = element("div", "complaint-foot");
   foot.append(element("span", "", `Handled by ${ticket.handler}`));
@@ -226,6 +235,8 @@ function renderTicket(container, ticket) {
   for (const [label, value] of [
     ["Student", ticket.student_name], ["Room", ticket.room_no],
     ["Handled by", ticket.handler], ["Submitted", formatDate(ticket.raised_at)],
+    ["Time open", daysLabel(ticket)],
+    ...(ticket.closed_at ? [["Resolved on", formatDate(ticket.closed_at)]] : []),
   ]) {
     const item = element("div");
     item.append(element("dt", "", label), element("dd", "", value));

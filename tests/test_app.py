@@ -267,6 +267,148 @@ class TicketTests(ComplaintTicketTestCase):
         self.assertIn({"category": "Plumbing", "total_tickets": 0}, category_report)
 
 
+class AssignmentRuleTests(ComplaintTicketTestCase):
+    """One test per rule in the brief, including attempts to bypass the API."""
+
+    def raw(self):
+        import sqlite3
+        connection = sqlite3.connect(self.database_path)
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    def raw_write(self, sql, params=()):
+        """Run SQL straight against the database; returns the error text or None."""
+        import sqlite3
+        connection = self.raw()
+        try:
+            connection.execute(sql, params)
+            connection.commit()
+            return None
+        except sqlite3.DatabaseError as exc:
+            return str(exc)
+        finally:
+            connection.close()
+
+    def test_description_can_never_be_empty(self):
+        for blank in ["", " ", "   ", "\t", "\n", " \t\r\n "]:
+            with self.subTest(api=repr(blank)):
+                self.assertEqual(self.create_ticket(blank).status_code, 400)
+            with self.subTest(database=repr(blank)):
+                failure = self.raw_write(
+                    "INSERT INTO tickets (cat_id, student_name, room_no, description) VALUES (1, 'A', '1', ?)",
+                    (blank,))
+                self.assertIsNotNone(failure, "blank description reached the database")
+        ticket_id = self.create_ticket("real issue").json["ticket_id"]
+        failure = self.raw_write("UPDATE tickets SET description = '\t' WHERE ticket_id = ?", (ticket_id,))
+        self.assertIsNotNone(failure, "description was edited to blank")
+
+    def test_status_only_moves_forward_and_closed_is_final(self):
+        ticket_id = self.create_ticket().json["ticket_id"]
+        endpoint = f"/api/warden/tickets/{ticket_id}/status"
+        self.assertEqual(self.warden.patch(endpoint, json={"status": "Closed"}).status_code, 409)  # skip
+        self.assertEqual(self.warden.patch(endpoint, json={"status": "Open"}).status_code, 409)    # stay
+        self.assertEqual(self.warden.patch(endpoint, json={"status": "In progress"}).status_code, 200)
+        self.assertEqual(self.warden.patch(endpoint, json={"status": "Open"}).status_code, 409)    # back
+        self.assertEqual(self.warden.patch(endpoint, json={"status": "Closed"}).status_code, 200)
+        for target in ("Open", "In progress", "Closed"):
+            with self.subTest(reopen_api=target):
+                self.assertEqual(self.warden.patch(endpoint, json={"status": target}).status_code, 409)
+            with self.subTest(reopen_database=target):
+                self.assertIsNotNone(self.raw_write(
+                    "UPDATE tickets SET status = ? WHERE ticket_id = ?", (target, ticket_id)))
+        self.assertEqual(self.warden.get(f"/api/tickets/{ticket_id}").json["status"], "Closed")
+
+    def test_database_blocks_skipping_and_new_closed_tickets(self):
+        ticket_id = self.create_ticket().json["ticket_id"]
+        self.assertIsNotNone(self.raw_write("UPDATE tickets SET status = 'Closed' WHERE ticket_id = ?", (ticket_id,)))
+        for status in ("In progress", "Closed"):
+            with self.subTest(insert_as=status):
+                self.assertIsNotNone(self.raw_write(
+                    "INSERT INTO tickets (cat_id, student_name, room_no, description, status) "
+                    "VALUES (1, 'A', '1', 'x', ?)", (status,)))
+        # A student cannot choose the starting status either.
+        created = self.student.post("/api/tickets", json={
+            "cat_id": self.category_id, "room_no": "1", "description": "x", "status": "Closed"})
+        self.assertEqual(created.json["status"], "Open")
+        self.assertEqual(self.student.get(f"/api/tickets/{created.json['ticket_id']}").json["status"], "Open")
+
+    def test_twenty_wardens_pressing_the_same_button(self):
+        ticket_id = self.create_ticket().json["ticket_id"]
+        endpoint = f"/api/warden/tickets/{ticket_id}/status"
+        clients = [self.login("warden", "warden1") for _ in range(20)]
+        for step in ("In progress", "Closed"):
+            start_together = Barrier(len(clients))
+
+            def press(client, step=step):
+                start_together.wait()
+                return client.patch(endpoint, json={"status": step}).status_code
+
+            with ThreadPoolExecutor(max_workers=len(clients)) as pool:
+                results = list(pool.map(press, clients))
+            with self.subTest(step=step):
+                self.assertEqual(results.count(200), 1, results)
+                self.assertEqual(results.count(409), len(clients) - 1, results)
+                self.assertEqual(self.warden.get(f"/api/tickets/{ticket_id}").json["status"], step)
+
+    def test_ticket_number_is_returned_and_unique(self):
+        ids = [self.create_ticket(f"issue {n}").json["ticket_id"] for n in range(5)]
+        self.assertEqual(len(set(ids)), 5)
+        self.assertEqual(ids, sorted(ids))
+
+    def test_summary_counts_by_status_and_category(self):
+        first = self.create_ticket("a").json["ticket_id"]
+        self.create_ticket("b")
+        self.warden.patch(f"/api/warden/tickets/{first}/status", json={"status": "In progress"})
+        self.assertEqual(self.warden.get("/api/reports/status").json,
+                         {"Open": 1, "In progress": 1, "Closed": 0})
+        report = {row["category"]: row["total_tickets"] for row in self.warden.get("/api/reports/category").json}
+        self.assertEqual(report, {"Electricity": 2, "Plumbing": 0, "Internet": 0, "Cleaning": 0, "Maintenance": 0})
+
+    def test_days_open_counts_until_closed(self):
+        ticket_id = self.create_ticket().json["ticket_id"]
+        connection = self.raw()
+        connection.execute("UPDATE tickets SET raised_at = datetime('now', '-5 days') WHERE ticket_id = ?", (ticket_id,))
+        connection.commit()
+        connection.close()
+        ticket = self.warden.get(f"/api/tickets/{ticket_id}").json
+        self.assertEqual(ticket["days_open"], 5)
+        self.assertIsNone(ticket["closed_at"])
+
+        endpoint = f"/api/warden/tickets/{ticket_id}/status"
+        self.warden.patch(endpoint, json={"status": "In progress"})
+        self.assertIsNone(self.warden.get(f"/api/tickets/{ticket_id}").json["closed_at"])
+        self.warden.patch(endpoint, json={"status": "Closed"})
+        closed = self.warden.get(f"/api/tickets/{ticket_id}").json
+        self.assertIsNotNone(closed["closed_at"])
+        self.assertEqual(closed["days_open"], 5)  # stops counting once closed
+
+    def test_category_names_are_unique_ignoring_case(self):
+        self.assertEqual(self.warden.post("/api/categories", json={"name": "ELECTRICITY", "handler": "x"}).status_code, 409)
+        self.assertEqual(self.warden.post("/api/categories", json={"name": " electricity ", "handler": "x"}).status_code, 409)
+
+    def test_length_limits(self):
+        self.assertEqual(self.create_ticket("x" * 2001).status_code, 400)
+        self.assertEqual(self.create_ticket("x" * 2000).status_code, 201)
+        too_long_room = self.student.post("/api/tickets", json={
+            "cat_id": self.category_id, "room_no": "r" * 31, "description": "x"})
+        self.assertEqual(too_long_room.status_code, 400)
+        self.assertEqual(self.warden.post("/api/categories", json={"name": "n" * 81, "handler": "h"}).status_code, 400)
+
+    def test_huge_ids_never_crash_the_server(self):
+        huge = 10**20
+        checks = [
+            self.warden.get(f"/api/tickets/{huge}"),
+            self.anonymous.get(f"/api/categories/{huge}"),
+            self.warden.patch(f"/api/warden/tickets/{huge}/status", json={"status": "In progress"}),
+            self.warden.get(f"/api/warden/tickets?category_id={huge}"),
+            self.student.post("/api/tickets", json={"cat_id": huge, "room_no": "1", "description": "x"}),
+        ]
+        for response in checks:
+            with self.subTest(url=response.request.path):
+                self.assertIn(response.status_code, (400, 404))
+                self.assertIn("error", response.json)
+
+
 class MigrationTests(unittest.TestCase):
     def test_old_database_gains_user_column_and_keeps_tickets(self):
         import sqlite3

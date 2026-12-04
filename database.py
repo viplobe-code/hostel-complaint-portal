@@ -48,6 +48,16 @@ def initialize_database(database_path=None):
             connection.execute(
                 "ALTER TABLE tickets ADD COLUMN user_id INTEGER REFERENCES users(user_id)"
             )
+        if "closed_at" not in columns:
+            connection.execute("ALTER TABLE tickets ADD COLUMN closed_at TEXT")
+        # Category names are unique ignoring case ("Security" = "SECURITY").
+        try:
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS categories_name_nocase "
+                "ON categories (name COLLATE NOCASE)"
+            )
+        except sqlite3.IntegrityError:
+            pass  # an older database already holds case-duplicates; the API still checks
         total = connection.execute("SELECT COUNT(*) FROM categories").fetchone()[0]
         if total == 0:
             connection.executemany(
@@ -102,9 +112,17 @@ def add_ticket(category_id, student_name, room_no, description, database_path=No
         return cursor.lastrowid
 
 
+# Whole days from raising a ticket until it was closed (or until now, while still open).
+# Tickets closed before closed_at existed have no close date, so their age is unknown.
+DAYS_OPEN_SQL = """CASE WHEN t.status = 'Closed' AND t.closed_at IS NULL THEN NULL
+                        ELSE CAST(julianday(COALESCE(t.closed_at, CURRENT_TIMESTAMP))
+                                  - julianday(t.raised_at) AS INTEGER) END"""
+
+
 def get_ticket(ticket_id, database_path=None):
-    sql = """SELECT t.ticket_id, t.student_name, t.room_no, c.name AS category,
-                    t.description, c.handler, t.status, t.raised_at, t.user_id
+    sql = f"""SELECT t.ticket_id, t.student_name, t.room_no, c.name AS category,
+                    t.description, c.handler, t.status, t.raised_at, t.user_id, t.closed_at,
+                    {DAYS_OPEN_SQL} AS days_open
              FROM tickets AS t JOIN categories AS c ON c.cat_id = t.cat_id
              WHERE t.ticket_id = ?"""
     with get_connection(database_path) as connection:
@@ -113,8 +131,9 @@ def get_ticket(ticket_id, database_path=None):
 
 
 def get_tickets(status=None, category_id=None, database_path=None, user_id=None):
-    sql = """SELECT t.ticket_id, t.student_name, t.room_no, c.name AS category,
-                    t.description, c.handler, t.status, t.raised_at, t.user_id
+    sql = f"""SELECT t.ticket_id, t.student_name, t.room_no, c.name AS category,
+                    t.description, c.handler, t.status, t.raised_at, t.user_id, t.closed_at,
+                    {DAYS_OPEN_SQL} AS days_open
              FROM tickets AS t JOIN categories AS c ON c.cat_id = t.cat_id"""
     clauses, parameters = [], []
     if status is not None:
@@ -147,10 +166,20 @@ def update_ticket_status(ticket_id, new_status, database_path=None):
         current = row["status"]
         transitions = {"Open": "In progress", "In progress": "Closed"}
         if transitions.get(current) != new_status:
-            raise ValueError(f"Cannot change status from {current} to {new_status}")
+            if current == new_status:
+                raise ValueError(
+                    f"Ticket #{ticket_id} is already {current}; another warden updated it first"
+                )
+            if current == "Closed":
+                raise ValueError(f"Ticket #{ticket_id} is Closed and can never be reopened")
+            raise ValueError(
+                f"Ticket #{ticket_id} is {current}; it can only move one step forward"
+            )
         cursor = connection.execute(
-            "UPDATE tickets SET status = ? WHERE ticket_id = ? AND status = ?",
-            (new_status, ticket_id, current),
+            "UPDATE tickets SET status = ?, "
+            "closed_at = CASE WHEN ? = 'Closed' THEN CURRENT_TIMESTAMP ELSE closed_at END "
+            "WHERE ticket_id = ? AND status = ?",
+            (new_status, new_status, ticket_id, current),
         )
         if cursor.rowcount != 1:
             raise ValueError("Ticket status changed by another warden; reload and retry")
