@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Categories · Complaint Ticket Desk{% endblock %}
+{% block page %}categories{% endblock %}
+{% block content %}
+<section class="page-head">
+  <p class="eyebrow">Administration</p>
+  <h1>Issue <span class="gradient-text">categories</span></h1>
+  <p class="hero-copy">Each category routes complaints to the team that handles them.</p>
+</section>
+
+<section class="split-grid">
+  <div>
+    <div id="category-grid" class="category-grid"><p class="empty-cell">Loading categories…</p></div>
+  </div>
+  <aside class="panel glass form-panel side-panel">
+    <div class="panel-heading"><div><p class="eyebrow">New category</p><h2>Add a category</h2></div><span class="step-badge">+</span></div>
+    <form id="category-form">
+      <label>Category name *<input name="name" required maxlength="80" placeholder="e.g. Security"></label>
+      <label>Handled by *<input name="handler" required maxlength="120" placeholder="e.g. Security Office"></label>
+      <button class="button button-primary" type="submit">Add category</button>
+      <p id="category-message" class="feedback" role="status" aria-live="polite"></p>
+    </form>
+  </aside>
+</section>
+{% endblock %}

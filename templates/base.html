@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Complaint Ticket Desk{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body data-page="{% block page %}{% endblock %}">
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar glass">
+    <a class="brand" href="{{ url_for('welcome') }}" aria-label="Complaint Ticket Desk home">
+      <span class="brand-mark">CT</span>
+      <span class="brand-name">Complaint Ticket Desk</span>
+    </a>
+    {% set nav = [
+      ('welcome', 'Home'),
+      ('raise_complaint_page', 'Raise'),
+      ('track_ticket_page', 'Track'),
+      ('tickets_page', 'Warden queue'),
+      ('categories_page', 'Categories'),
+      ('dashboard_page', 'Dashboard'),
+    ] %}
+    <nav class="nav" aria-label="Main">
+      {% for endpoint, label in nav %}
+        <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <span class="live-indicator" id="live-indicator"><i></i><span>Connecting…</span></span>
+  </header>
+
+  <main class="page-shell">
+    {% block content %}{% endblock %}
+    <footer><span>Complaint Ticket Desk</span><span>Student support, made easier.</span></footer>
+  </main>
+
+  <div id="toast" class="toast glass" role="status" aria-live="polite" hidden></div>
+  <div id="chart-tip" class="chart-tip glass" hidden></div>
+</body>
+</html>

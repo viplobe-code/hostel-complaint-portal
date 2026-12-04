@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Report an issue · Complaint Ticket Desk{% endblock %}
+{% block page %}raise{% endblock %}
+{% block content %}
+<section class="page-head">
+  <p class="eyebrow">Student portal</p>
+  <h1>Report an <span class="gradient-text">issue</span></h1>
+  <p class="hero-copy">Tell us what needs attention. You will get a ticket number straight away.</p>
+</section>
+
+<section class="split-grid">
+  <article class="panel glass form-panel">
+    <div class="panel-heading"><div><p class="eyebrow">New complaint</p><h2>Complaint details</h2></div><span class="step-badge">01</span></div>
+    <p class="panel-intro">Fields marked with * are required.</p>
+    <form id="complaint-form">
+      <div class="field-row">
+        <label>Your name *<input name="student_name" required maxlength="120" placeholder="e.g. Rahul Sharma" autocomplete="name"></label>
+        <label>Room number *<input name="room_no" required maxlength="30" placeholder="e.g. A-204"></label>
+      </div>
+      <label>Issue category *<select name="cat_id" id="category-select" required><option value="">Loading categories…</option></select></label>
+      <label>Describe the issue *<textarea name="description" required rows="5" maxlength="2000" placeholder="Please share enough detail for the team to help…"></textarea></label>
+      <button class="button button-primary" type="submit">Submit complaint <span aria-hidden="true">↗</span></button>
+      <p id="submit-message" class="feedback" role="status" aria-live="polite"></p>
+    </form>
+  </article>
+
+  <aside class="panel glass side-panel">
+    <p class="eyebrow">What happens next</p>
+    <ol class="timeline">
+      <li><span class="dot dot-open"></span><div><strong>Open</strong><p>Your complaint is logged and routed to the category's handler.</p></div></li>
+      <li><span class="dot dot-progress"></span><div><strong>In progress</strong><p>A warden has picked it up and the team is working on it.</p></div></li>
+      <li><span class="dot dot-closed"></span><div><strong>Closed</strong><p>The issue has been resolved.</p></div></li>
+    </ol>
+    <div class="track-tip"><span>i</span><span>Keep your ticket number safe. You can use it any time on the <a href="{{ url_for('track_ticket_page') }}">Track</a> page.</span></div>
+  </aside>
+</section>
+{% endblock %}

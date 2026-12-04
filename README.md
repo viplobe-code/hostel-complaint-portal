@@ -23,13 +23,21 @@ complaint-ticket-desk/
 ├── README.md
 ├── .gitignore
 ├── tests/test_app.py      # API tests using a temporary database
-├── templates/index.html   # Browser dashboard
-├── static/css/style.css   # Page styling
+├── templates/
+│   ├── base.html          # Shared glass layout: navigation, backdrop, toast
+│   ├── _stats.html        # Status count cards reused on several pages
+│   ├── index.html         # Home: overview, quick actions, recent complaints
+│   ├── raise_complaint.html  # Student complaint form
+│   ├── track_ticket.html  # Ticket lookup with status progress
+│   ├── tickets.html       # Warden queue with status/category filters
+│   ├── categories.html    # Category list and add-category form
+│   └── dashboard.html     # Status and category report charts
+├── static/css/style.css   # Glass (frosted, translucent) theme
 ├── static/js/app.js       # Browser interactions with the JSON API
 └── complaints.db          # Generated on startup; ignored by Git
 ```
 
-Open `http://127.0.0.1:5000/` for the browser dashboard. The API remains available under `/api/`; `/api` shows its status and route list. The dashboard calls the same JSON API documented below.
+Open `http://127.0.0.1:5000/` for the browser interface. Pages: `/` (home), `/raise`, `/track` (accepts `?id=<ticket_id>`), `/tickets` (warden queue), `/categories` and `/dashboard`. The API remains available under `/api/`; `/api` shows its status and route list. The dashboard calls the same JSON API documented below.
 
 ## Database schema
 
@@ -57,7 +65,8 @@ JSON errors use the shape `{"error":"..."}`.
 
 | Method and path | Purpose | Success |
 |---|---|---|
-| `GET /` | Browser dashboard | `200` HTML |
+| `GET /` | Browser home page | `200` HTML |
+| `GET /raise`, `/track`, `/tickets`, `/categories`, `/dashboard` | Browser pages | `200` HTML |
 | `GET /api` | API status and available routes | `200` JSON |
 | `GET /api/db-check` | Database status and row counts | `200` |
 | `POST /api/categories` | Create category (`name`, `handler`) | `201`; duplicate is `409` |

@@ -59,6 +59,26 @@ def create_app(database_path=None, initialize=True):
     def welcome():
         return render_template("index.html")
 
+    @app.get("/raise")
+    def raise_complaint_page():
+        return render_template("raise_complaint.html")
+
+    @app.get("/track")
+    def track_ticket_page():
+        return render_template("track_ticket.html")
+
+    @app.get("/tickets")
+    def tickets_page():
+        return render_template("tickets.html")
+
+    @app.get("/categories")
+    def categories_page():
+        return render_template("categories.html")
+
+    @app.get("/dashboard")
+    def dashboard_page():
+        return render_template("dashboard.html")
+
     @app.get("/api")
     def api_welcome():
         return jsonify({

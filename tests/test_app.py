@@ -38,6 +38,21 @@ class ComplaintTicketApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json["categories"], 5)
 
+    def test_browser_pages_render(self):
+        pages = {
+            "/raise": b"Complaint details",
+            "/track": b"Track ticket",
+            "/tickets": b"Complaint <span class=\"gradient-text\">queue</span>",
+            "/categories": b"Add a category",
+            "/dashboard": b"Status breakdown",
+        }
+        for path, marker in pages.items():
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(marker, response.data)
+                self.assertIn(b'aria-current="page"', response.data)
+
     def test_category_create_duplicate_list_and_detail(self):
         created = self.client.post("/api/categories", json={
             "name": "Security", "handler": "Security Office"

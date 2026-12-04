@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Warden queue · Complaint Ticket Desk{% endblock %}
+{% block page %}tickets{% endblock %}
+{% block content %}
+<section class="page-head">
+  <p class="eyebrow">Warden desk</p>
+  <h1>Complaint <span class="gradient-text">queue</span></h1>
+  <p class="hero-copy">Review submitted complaints and move each ticket one step through its status.</p>
+</section>
+
+{% include "_stats.html" %}
+
+<section class="panel glass warden-panel">
+  <div class="toolbar">
+    <div class="segmented" id="status-filter" role="group" aria-label="Filter by status">
+      <button type="button" data-status="" class="active" aria-pressed="true">All</button>
+      <button type="button" data-status="Open" aria-pressed="false"><i class="dot dot-open"></i>Open</button>
+      <button type="button" data-status="In progress" aria-pressed="false"><i class="dot dot-progress"></i>In progress</button>
+      <button type="button" data-status="Closed" aria-pressed="false"><i class="dot dot-closed"></i>Closed</button>
+    </div>
+    <label class="filter-label">Category
+      <select id="category-filter"><option value="">All categories</option></select>
+    </label>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ticket</th><th>Student / room</th><th>Issue</th><th>Status</th><th>Next step</th></tr></thead>
+      <tbody id="ticket-list"><tr><td colspan="5" class="empty-cell">Loading complaints…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
