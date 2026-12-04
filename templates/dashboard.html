@@ -1,35 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Dashboard · Complaint Ticket Desk{% endblock %}
+{% block title %}Reports · Hostel Complaint Portal{% endblock %}
 {% block page %}dashboard{% endblock %}
 {% block content %}
-<section class="page-head">
-  <p class="eyebrow">Reports</p>
-  <h1>Complaint <span class="gradient-text">dashboard</span></h1>
-  <p class="hero-copy">Live counts from the status and category reports.</p>
-</section>
-
 {% include "_stats.html" %}
 
-<section class="split-grid even">
-  <article class="panel glass">
-    <div class="panel-heading"><div><p class="eyebrow">Workflow</p><h2>Status breakdown</h2></div><span class="resolve-rate" id="resolve-rate"></span></div>
+<div class="split even">
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">Status Breakdown</h2>
+      <span class="muted" id="resolve-rate"></span>
+    </div>
     <div id="status-bar" class="stack-bar" role="img" aria-label="Tickets by status"></div>
     <ul id="status-legend" class="legend"></ul>
-  </article>
+  </section>
 
-  <article class="panel glass">
-    <div class="panel-heading"><div><p class="eyebrow">Sources</p><h2>Tickets by category</h2></div></div>
-    <div id="category-bars" class="bar-list"><p class="empty-cell">Loading…</p></div>
-  </article>
-</section>
+  <section class="card">
+    <h2 class="card-title">Complaints by Category</h2>
+    <div id="category-bars" class="bar-list"><p class="muted">Loading…</p></div>
+  </section>
+</div>
 
-<details class="panel glass data-table">
+<details class="card data-table">
   <summary>View report data as a table</summary>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Category</th><th>Tickets</th></tr></thead>
-      <tbody id="category-table"></tbody>
-    </table>
-  </div>
+  <table>
+    <thead><tr><th>Category</th><th>Complaints</th></tr></thead>
+    <tbody id="category-table"></tbody>
+  </table>
 </details>
 {% endblock %}

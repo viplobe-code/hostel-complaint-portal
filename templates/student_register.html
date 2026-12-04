@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Create Student Account · Hostel Complaint Portal{% endblock %}
+{% block page %}student-register{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <div class="auth-head">
+    <span class="auth-icon"><svg class="icon"><use href="#i-user"/></svg></span>
+    <div>
+      <h2 class="card-title">Create Student Account</h2>
+      <p class="muted card-desc">Your name and room will be used on every complaint you submit.</p>
+    </div>
+  </div>
+  <form id="register-form" class="form" data-home="{{ url_for('welcome') }}">
+    <div class="field-row">
+      <label class="field">Full Name *<input name="full_name" required maxlength="120" autocomplete="name" placeholder="Enter your full name"></label>
+      <label class="field">Room Number *<input name="room_no" required maxlength="30" placeholder="e.g., A-101"></label>
+    </div>
+    <label class="field">Username *<input name="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" autocomplete="username" placeholder="e.g., rahul.sharma"></label>
+    <div class="field-row">
+      <label class="field">Password *<input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
+      <label class="field">Confirm Password *<input name="confirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Repeat password"></label>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Create Account</button>
+    <p id="auth-message" class="feedback error" role="alert"></p>
+  </form>
+  <p class="auth-foot">Already have an account? <a href="{{ url_for('student_login_page') }}">Log in</a></p>
+</section>
+{% endblock %}

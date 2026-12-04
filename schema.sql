@@ -1,4 +1,14 @@
--- Complaint categories and tickets.
+-- Users, complaint categories and tickets.
+CREATE TABLE IF NOT EXISTS users (
+    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    full_name TEXT NOT NULL CHECK (length(trim(full_name)) > 0),
+    room_no TEXT,
+    role TEXT NOT NULL CHECK (role IN ('student', 'warden')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS categories (
     cat_id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
@@ -14,6 +24,7 @@ CREATE TABLE IF NOT EXISTS tickets (
     status TEXT NOT NULL DEFAULT 'Open'
         CHECK (status IN ('Open', 'In progress', 'Closed')),
     raised_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    user_id INTEGER REFERENCES users(user_id),
     FOREIGN KEY (cat_id) REFERENCES categories(cat_id)
 );
 

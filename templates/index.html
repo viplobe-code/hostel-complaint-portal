@@ -1,45 +1,35 @@
 {% extends "base.html" %}
-{% block page %}home{% endblock %}
+{% block page %}{{ 'home' if current_user else 'landing' }}{% endblock %}
 {% block content %}
-<section class="hero">
-  <div>
-    <p class="eyebrow">Hostel support portal</p>
-    <h1>Make your stay<br><span class="gradient-text">better.</span></h1>
-    <p class="hero-copy">Report an issue, keep your ticket number, and follow its progress from one place.</p>
-    <div class="hero-actions">
-      <a class="button button-primary" href="{{ url_for('raise_complaint_page') }}">Report an issue <span aria-hidden="true">↗</span></a>
-      <a class="button button-ghost" href="{{ url_for('track_ticket_page') }}">Track a ticket</a>
-    </div>
+{% if current_user %}
+  <div class="section-head first">
+    <h2>Welcome, {{ current_user.full_name }}</h2>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('raise_complaint_page') }}"><svg class="icon"><use href="#i-plus"/></svg>Report an issue</a>
   </div>
-  <div class="hero-note glass"><span class="note-icon">✳</span><span>Every report gets a unique<br>ticket number for tracking.</span></div>
-</section>
-
-{% include "_stats.html" %}
-
-<section class="action-grid" aria-label="Quick actions">
-  <a class="action-card glass" href="{{ url_for('raise_complaint_page') }}">
-    <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span><h2>Report an issue</h2>
-    <p>Tell the right team what needs fixing in your room or block.</p><span class="action-go" aria-hidden="true">→</span>
-  </a>
-  <a class="action-card glass" href="{{ url_for('track_ticket_page') }}">
-    <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span><h2>Track a ticket</h2>
-    <p>Check status and see who is handling your complaint.</p><span class="action-go" aria-hidden="true">→</span>
-  </a>
-  <a class="action-card glass" href="{{ url_for('tickets_page') }}">
-    <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><h2>Warden queue</h2>
-    <p>Review complaints and move them through each status.</p><span class="action-go" aria-hidden="true">→</span>
-  </a>
-  <a class="action-card glass" href="{{ url_for('dashboard_page') }}">
-    <span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><h2>Dashboard</h2>
-    <p>See where complaints come from and how fast they close.</p><span class="action-go" aria-hidden="true">→</span>
-  </a>
-</section>
-
-<section class="panel glass">
-  <div class="panel-heading">
-    <div><p class="eyebrow">Latest activity</p><h2>Recent complaints</h2></div>
-    <a class="link-arrow" href="{{ url_for('tickets_page') }}">Open warden queue →</a>
+  {% include "_stats.html" %}
+  <div class="section-head">
+    <h2>My complaints</h2>
   </div>
-  <ul id="recent-list" class="recent-list"><li class="empty-cell">Loading complaints…</li></ul>
-</section>
+  <div id="recent-list" class="complaint-grid"><div class="card empty">Loading your complaints…</div></div>
+{% else %}
+  <section class="landing">
+    <h2>Report an issue, keep your ticket number, and follow its progress.</h2>
+    <p class="muted">Choose how you want to sign in.</p>
+  </section>
+  <section class="role-grid" aria-label="Choose a login">
+    <a class="card role-card" href="{{ url_for('student_login_page') }}">
+      <span class="auth-icon"><svg class="icon"><use href="#i-user"/></svg></span>
+      <span class="role-title">I'm a Student</span>
+      <span class="muted">Report an issue and track your own complaints.</span>
+      <span class="btn btn-primary btn-block">Student Login</span>
+    </a>
+    <a class="card role-card" href="{{ url_for('warden_login_page') }}">
+      <span class="auth-icon dark"><svg class="icon"><use href="#i-shield"/></svg></span>
+      <span class="role-title">I'm a Warden</span>
+      <span class="muted">Review all complaints, update statuses and see reports.</span>
+      <span class="btn btn-outline btn-block">Warden Login</span>
+    </a>
+  </section>
+  <p class="center muted">New student? <a href="{{ url_for('student_register_page') }}">Create an account</a></p>
+{% endif %}
 {% endblock %}

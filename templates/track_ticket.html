@@ -1,20 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Track a ticket · Complaint Ticket Desk{% endblock %}
+{% block title %}Track Ticket · Hostel Complaint Portal{% endblock %}
 {% block page %}track{% endblock %}
 {% block content %}
-<section class="page-head">
-  <p class="eyebrow">Quick lookup</p>
-  <h1>Track a <span class="gradient-text">ticket</span></h1>
-  <p class="hero-copy">Enter the ticket number you received when you submitted your complaint.</p>
-</section>
-
-<section class="panel glass track-panel">
+<section class="card form-card">
+  <h2 class="card-title">Track a Ticket</h2>
+  <p class="muted card-desc">Enter the ticket number you received when you submitted your complaint.</p>
   <form id="track-form" class="track-form">
     <label class="sr-only" for="ticket-number">Ticket number</label>
-    <span class="input-prefix" aria-hidden="true">#</span>
-    <input id="ticket-number" type="number" min="1" required placeholder="Ticket number">
-    <button class="button button-primary" type="submit">Track ticket</button>
+    <div class="input-icon">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input id="ticket-number" type="number" min="1" required placeholder="Ticket number, e.g. 12">
+    </div>
+    <button class="btn btn-primary" type="submit">Track Ticket</button>
   </form>
-  <div id="ticket-result" class="ticket-result empty-state">Your ticket details will appear here.</div>
+  <div id="ticket-result" class="ticket-result empty">Your ticket details will appear here.</div>
 </section>
 {% endblock %}

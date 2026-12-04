@@ -3,44 +3,99 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>{% block title %}Complaint Ticket Desk{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap">
+  <title>{% block title %}Hostel Complaint Portal{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </head>
-<body data-page="{% block page %}{% endblock %}">
-  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+<body data-page="{% block page %}{% endblock %}" data-role="{{ current_user.role if current_user else '' }}">
+  {# Line icons (Lucide style), referenced with <svg><use href="#i-name"/></svg> #}
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></symbol>
+      <symbol id="i-tags" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="m8 12 3 3 5-6" stroke="#fff"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M12 7v6M12 16.5v.01" stroke="#fff"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+      <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    </defs>
+  </svg>
 
-  <header class="topbar glass">
-    <a class="brand" href="{{ url_for('welcome') }}" aria-label="Complaint Ticket Desk home">
-      <span class="brand-mark">CT</span>
-      <span class="brand-name">Complaint Ticket Desk</span>
-    </a>
-    {% set nav = [
-      ('welcome', 'Home'),
-      ('raise_complaint_page', 'Raise'),
-      ('track_ticket_page', 'Track'),
-      ('tickets_page', 'Warden queue'),
-      ('categories_page', 'Categories'),
-      ('dashboard_page', 'Dashboard'),
-    ] %}
-    <nav class="nav" aria-label="Main">
-      {% for endpoint, label in nav %}
-        <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
-      {% endfor %}
-    </nav>
-    <span class="live-indicator" id="live-indicator"><i></i><span>Connecting…</span></span>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="{{ url_for('welcome') }}">
+        <span class="brand-tile"><svg class="icon"><use href="#i-building"/></svg></span>
+        <span>
+          <span class="brand-title">Hostel Complaint Portal</span>
+          <span class="brand-sub">Submit and track your hostel complaints</span>
+        </span>
+      </a>
+      {% if current_user and current_user.role == 'warden' %}
+        {% set nav = [
+          ('tickets_page', 'View Complaints', 'i-list'),
+          ('categories_page', 'Categories', 'i-tags'),
+          ('dashboard_page', 'Reports', 'i-chart'),
+          ('track_ticket_page', 'Track Ticket', 'i-search'),
+        ] %}
+      {% elif current_user %}
+        {% set nav = [
+          ('welcome', 'My Complaints', 'i-home'),
+          ('raise_complaint_page', 'Submit Complaint', 'i-message'),
+          ('track_ticket_page', 'Track Ticket', 'i-search'),
+        ] %}
+      {% else %}
+        {% set nav = [
+          ('welcome', 'Home', 'i-home'),
+          ('student_login_page', 'Student Login', 'i-user'),
+          ('warden_login_page', 'Warden Login', 'i-shield'),
+        ] %}
+      {% endif %}
+      <div class="header-row">
+        <nav class="tabs" aria-label="Main">
+          {% for endpoint, label, icon in nav %}
+            <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint or (endpoint == 'student_login_page' and request.endpoint == 'student_register_page') %} class="active" aria-current="page"{% endif %}>
+              <svg class="icon"><use href="#{{ icon }}"/></svg>{{ label }}
+              {% if endpoint == 'tickets_page' %}<span class="tab-count" id="open-count" hidden></span>{% endif %}
+            </a>
+          {% endfor %}
+        </nav>
+        {% if current_user %}
+          <div class="account">
+            <span class="account-name">
+              <span class="role-pill role-{{ current_user.role }}">{{ current_user.role|capitalize }}</span>
+              {{ current_user.full_name }}
+            </span>
+            <button class="btn btn-outline btn-sm" id="logout-button" type="button">
+              <svg class="icon"><use href="#i-logout"/></svg>Log out
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
   </header>
 
-  <main class="page-shell">
+  <main class="container page">
     {% block content %}{% endblock %}
-    <footer><span>Complaint Ticket Desk</span><span>Student support, made easier.</span></footer>
   </main>
 
-  <div id="toast" class="toast glass" role="status" aria-live="polite" hidden></div>
-  <div id="chart-tip" class="chart-tip glass" hidden></div>
+  <footer class="container site-footer">
+    <span>Hostel Complaint Portal</span>
+    <span class="status" id="live-indicator"><i></i><span>Connecting…</span></span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="chart-tip" class="chart-tip" hidden></div>
 </body>
 </html>

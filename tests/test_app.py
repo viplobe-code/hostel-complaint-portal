@@ -40,11 +40,11 @@ class ComplaintTicketApiTests(unittest.TestCase):
 
     def test_browser_pages_render(self):
         pages = {
-            "/raise": b"Complaint details",
-            "/track": b"Track ticket",
-            "/tickets": b"Complaint <span class=\"gradient-text\">queue</span>",
-            "/categories": b"Add a category",
-            "/dashboard": b"Status breakdown",
+            "/raise": b"Submit a Complaint",
+            "/track": b"Track a Ticket",
+            "/tickets": b"Filters &amp; Search",
+            "/categories": b"Add a Category",
+            "/dashboard": b"Status Breakdown",
         }
         for path, marker in pages.items():
             with self.subTest(path=path):

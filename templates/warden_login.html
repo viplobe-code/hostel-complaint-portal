@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Warden Login · Hostel Complaint Portal{% endblock %}
+{% block page %}warden-login{% endblock %}
+{% block content %}
+<section class="card auth-card auth-warden">
+  <div class="auth-head">
+    <span class="auth-icon dark"><svg class="icon"><use href="#i-shield"/></svg></span>
+    <div>
+      <h2 class="card-title">Warden Login</h2>
+      <p class="muted card-desc">Staff access for reviewing and resolving hostel complaints.</p>
+    </div>
+  </div>
+  <form id="login-form" class="form" data-role="warden" data-home="{{ url_for('tickets_page') }}">
+    <label class="field">Warden Username *<input name="username" required maxlength="30" autocomplete="username" placeholder="Enter your warden username"></label>
+    <label class="field">Password *<input name="password" type="password" required autocomplete="current-password" placeholder="Enter your password"></label>
+    <button class="btn btn-primary btn-block" type="submit"><svg class="icon"><use href="#i-lock"/></svg>Log in as Warden</button>
+    <p id="auth-message" class="feedback error" role="alert"></p>
+  </form>
+  <p class="auth-foot">Warden accounts are created by the hostel administrator.</p>
+  <p class="auth-switch">Are you a student? <a href="{{ url_for('student_login_page') }}">Student login</a></p>
+</section>
+{% endblock %}

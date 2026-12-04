@@ -42,6 +42,12 @@ def initialize_database(database_path=None):
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
     with get_connection(database_path) as connection:
         connection.executescript(schema)
+        # Databases created before accounts existed lack tickets.user_id.
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(tickets)")}
+        if "user_id" not in columns:
+            connection.execute(
+                "ALTER TABLE tickets ADD COLUMN user_id INTEGER REFERENCES users(user_id)"
+            )
         total = connection.execute("SELECT COUNT(*) FROM categories").fetchone()[0]
         if total == 0:
             connection.executemany(
@@ -81,7 +87,7 @@ def get_category(category_id, database_path=None):
     return dict(row) if row else None
 
 
-def add_ticket(category_id, student_name, room_no, description, database_path=None):
+def add_ticket(category_id, student_name, room_no, description, database_path=None, user_id=None):
     with get_connection(database_path) as connection:
         category = connection.execute(
             "SELECT 1 FROM categories WHERE cat_id = ?", (category_id,)
@@ -89,16 +95,16 @@ def add_ticket(category_id, student_name, room_no, description, database_path=No
         if category is None:
             raise ValueError("Category not found")
         cursor = connection.execute(
-            "INSERT INTO tickets (cat_id, student_name, room_no, description) "
-            "VALUES (?, ?, ?, ?)",
-            (category_id, student_name, room_no, description),
+            "INSERT INTO tickets (cat_id, student_name, room_no, description, user_id) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (category_id, student_name, room_no, description, user_id),
         )
         return cursor.lastrowid
 
 
 def get_ticket(ticket_id, database_path=None):
     sql = """SELECT t.ticket_id, t.student_name, t.room_no, c.name AS category,
-                    t.description, c.handler, t.status, t.raised_at
+                    t.description, c.handler, t.status, t.raised_at, t.user_id
              FROM tickets AS t JOIN categories AS c ON c.cat_id = t.cat_id
              WHERE t.ticket_id = ?"""
     with get_connection(database_path) as connection:
@@ -106,9 +112,9 @@ def get_ticket(ticket_id, database_path=None):
     return dict(row) if row else None
 
 
-def get_tickets(status=None, category_id=None, database_path=None):
+def get_tickets(status=None, category_id=None, database_path=None, user_id=None):
     sql = """SELECT t.ticket_id, t.student_name, t.room_no, c.name AS category,
-                    t.description, c.handler, t.status, t.raised_at
+                    t.description, c.handler, t.status, t.raised_at, t.user_id
              FROM tickets AS t JOIN categories AS c ON c.cat_id = t.cat_id"""
     clauses, parameters = [], []
     if status is not None:
@@ -117,6 +123,9 @@ def get_tickets(status=None, category_id=None, database_path=None):
     if category_id is not None:
         clauses.append("t.cat_id = ?")
         parameters.append(category_id)
+    if user_id is not None:
+        clauses.append("t.user_id = ?")
+        parameters.append(user_id)
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
     sql += " ORDER BY t.ticket_id"
@@ -173,3 +182,40 @@ def get_category_report(database_path=None):
     with get_connection(database_path) as connection:
         rows = connection.execute(sql).fetchall()
     return [dict(row) for row in rows]
+
+
+USER_COLUMNS = "user_id, username, full_name, room_no, role, created_at"
+
+
+def create_user(username, password_hash, full_name, role, room_no=None, database_path=None):
+    """Insert an account; usernames are unique regardless of letter case."""
+    try:
+        with get_connection(database_path) as connection:
+            cursor = connection.execute(
+                "INSERT INTO users (username, password_hash, full_name, room_no, role) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (username, password_hash, full_name, room_no, role),
+            )
+            return cursor.lastrowid
+    except sqlite3.IntegrityError as exc:
+        if "users.username" in str(exc):
+            raise ValueError("Duplicate username") from exc
+        raise
+
+
+def get_user(user_id, database_path=None):
+    with get_connection(database_path) as connection:
+        row = connection.execute(
+            f"SELECT {USER_COLUMNS} FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_user_for_login(username, database_path=None):
+    """Return the account including its password hash, for checking a login."""
+    with get_connection(database_path) as connection:
+        row = connection.execute(
+            f"SELECT {USER_COLUMNS}, password_hash FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+    return dict(row) if row else None
